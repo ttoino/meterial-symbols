@@ -14,6 +14,14 @@ from fontTools.ttLib.tables._g_l_y_f import Glyph
 from fontTools.ttLib.tables.TupleVariation import TupleVariation
 
 from meterial_symbols import __version__
+from meterial_symbols.axes import (
+    AXES,
+    master_label,
+    normalized_location,
+    parse_master_filename,
+    validate_axis_coverage,
+)
+from meterial_symbols.variations import tuple_variations, validate_compatible
 
 DATA_DIR = Path(__file__).parent / "data"
 """Directory containing bundled symbol data."""
@@ -34,17 +42,8 @@ ASCENT = 1056
 """The size of a character ascent"""
 DESCENT = -96
 """The size of a character descent"""
-
-AXIS_TAG = "PGRS"
-"""The tag for our custom axis, should be four capitalized letters"""
-AXIS_NAME = "Progress"
-"""Human readable name for our custom axis"""
-AXIS_MIN = 0
-"""Minimum user supplied value for our custom axis"""
-AXIS_MAX = 100
-"""Maximum user supplied value for our custom axis"""
-AXIS_DEFAULT = 0
-"""Default user supplied value for our custom axis"""
+OVERHANG = 96
+"""Allowed coordinate overshoot outside the em box"""
 
 CODEPOINT_PATTERN = re.compile(r"^0[xX][0-9A-Fa-f]+$")
 """Expected format of codepoints in symbols.json"""
@@ -121,55 +120,73 @@ def glyph_from_svg(svg_path: Path) -> Glyph:
     return ttpen.glyph()
 
 
-def tuple_variations(
-    base: Glyph, variations: dict[float, Glyph]
-) -> list[TupleVariation]:
-    """Generate tuple variations from the base glyph, coordinates, and paths."""
-    # We should only provide the needed deltas,
-    # if we provide deltas for all points the font breaks (no idea why).
-    # If we provide deltas only for points that change,
-    # neighboring points also get interpolated,
-    # so we should also provide deltas for these neighbors.
-
-    variations_list = sorted(variations.items())
-    gvar: list[TupleVariation] = []
-
-    for i, (coord, glyph) in enumerate(variations_list):
-        last = 0
-        selected: set[int] = set()
-
-        for j in range(glyph.numberOfContours):
-            for k in range(last, glyph.endPtsOfContours[j] + 1):
-                if glyph.coordinates[k] != base.coordinates[k]:
-                    selected |= {
-                        # Previous point
-                        k - 1 if k > last else glyph.endPtsOfContours[j],
-                        k,
-                        # Next point
-                        k + 1 if k < glyph.endPtsOfContours[j] else last,
-                    }
-
-            last = glyph.endPtsOfContours[j] + 1
-
-        prev = 0 if i == 0 else variations_list[i - 1][0]
-        nxt = 1 if i == len(variations) - 1 else variations_list[i + 1][0]
-
-        gvar.append(
-            TupleVariation(
-                {AXIS_TAG: (prev, coord, nxt)},
-                [
-                    (
-                        glyph.coordinates[i][0] - base.coordinates[i][0],
-                        glyph.coordinates[i][1] - base.coordinates[i][1],
-                    )
-                    if i in selected
-                    else None
-                    for i in range(len(glyph.coordinates))
-                ],
+def validate_glyph_bounds(glyph: Glyph, label: str) -> None:
+    """Reject coordinates that are far outside the em box."""
+    for x, y in glyph.coordinates:
+        if not (
+            -OVERHANG <= x <= FONT_SIZE + OVERHANG
+            and -OVERHANG <= y <= FONT_SIZE + OVERHANG
+        ):
+            raise ValueError(
+                f"{label}: point ({x}, {y}) is outside the supported glyph area"
             )
-        )
 
-    return gvar
+
+def load_masters(
+    symbol_dir: Path,
+) -> tuple[Glyph, list[tuple[dict[str, float], Glyph]]]:
+    """Load the default glyph and all axis variants for a symbol."""
+    if not symbol_dir.is_dir():
+        raise ValueError(f"Missing symbol directory: {symbol_dir}")
+
+    default_path = symbol_dir / "_.svg"
+    if not default_path.is_file():
+        raise ValueError(f"{symbol_dir.name}: missing default master _.svg")
+
+    default_glyph = glyph_from_svg(default_path)
+    validate_glyph_bounds(default_glyph, f"{symbol_dir.name}/_.svg")
+
+    variants: list[tuple[dict[str, float], Glyph]] = []
+    seen: set[tuple[tuple[str, float], ...]] = {()}
+    all_locations: list[dict[str, float]] = [{}]
+
+    for svg_path in sorted(symbol_dir.glob("*.svg")):
+        if svg_path == default_path:
+            continue
+        overrides = parse_master_filename(svg_path)
+        key = tuple(sorted(normalized_location(overrides).items()))
+        if key in seen:
+            raise ValueError(
+                f"{symbol_dir.name}/{svg_path.name}: duplicates master location "
+                f"{master_label(overrides)}"
+            )
+        seen.add(key)
+
+        glyph = glyph_from_svg(svg_path)
+        validate_glyph_bounds(glyph, f"{symbol_dir.name}/{svg_path.name}")
+        validate_compatible(default_glyph, glyph, f"{symbol_dir.name}/{svg_path.name}")
+        variants.append((overrides, glyph))
+        all_locations.append(overrides)
+
+    validate_axis_coverage(all_locations)
+
+    return default_glyph, variants
+
+
+def _instances() -> list[dict[str, object]]:
+    instances: list[dict[str, object]] = []
+    for axis in AXES.values():
+        for value, style_name in axis.named_values:
+            instances.append(
+                {
+                    "location": {
+                        **{tag: other.default for tag, other in AXES.items()},
+                        axis.tag: value,
+                    },
+                    "stylename": style_name,
+                }
+            )
+    return instances
 
 
 def main(
@@ -188,34 +205,42 @@ def main(
 
     symbols = [parse_symbol(raw) for raw in raw_symbols]
 
-    glyph_order = [""]
+    glyph_order = [".notdef"]
     char_map: dict[int, str] = {}
-    glyphs = {"": Glyph()}
+    glyphs = {".notdef": Glyph()}
     g_var: dict[str, list[TupleVariation]] = {}
-    h_metrics = {"": (0, 0)}
+    h_metrics = {".notdef": (FONT_SIZE, 0)}
+
+    seen_names: set[str] = set()
+    seen_codepoints: dict[int, str] = {}
 
     for symbol in symbols:
-        base_path = symbols_dir / symbol.name
+        if symbol.name in seen_names:
+            raise ValueError(f"Duplicate symbol name: {symbol.name}")
+        if symbol.name == ".notdef":
+            raise ValueError("Symbol name '.notdef' is reserved")
+        seen_names.add(symbol.name)
+
+        for codepoint in symbol.codepoints:
+            if codepoint in seen_codepoints:
+                raise ValueError(
+                    f"Codepoint 0x{codepoint:X} is shared by "
+                    f"{seen_codepoints[codepoint]} and {symbol.name}"
+                )
+            seen_codepoints[codepoint] = symbol.name
+
+        base_glyph, variants = load_masters(symbols_dir / symbol.name)
+        base_glyph.recalcBounds(None)
 
         glyph_order.append(symbol.name)
+        glyphs[symbol.name] = base_glyph
+        char_map |= {codepoint: symbol.name for codepoint in symbol.codepoints}
 
-        char_map |= {code: symbol.name for code in symbol.codepoints}
+        symbol_variations = tuple_variations(base_glyph, variants)
+        if symbol_variations:
+            g_var[symbol.name] = symbol_variations
 
-        glyph = glyph_from_svg(base_path / "_.svg")
-        glyph.recalcBounds(None)
-        glyphs[symbol.name] = glyph
-
-        variants = {
-            float(svg.stem): glyph_from_svg(svg)
-            for svg in base_path.glob("*.svg")
-            if svg.stem != "_"
-        }
-
-        g_var |= {symbol.name: tuple_variations(glyph, variants)}
-
-        h_metrics |= {symbol.name: (FONT_SIZE, glyph.xMin)}
-
-        # TODO(@ttoino): Ligatures aren't supported yet -- fonttools/fonttools#3423
+        h_metrics[symbol.name] = (FONT_SIZE, base_glyph.xMin)
 
     font = FontBuilder(FONT_SIZE)
     font.setupGlyphOrder(glyph_order)
@@ -233,15 +258,15 @@ def main(
     font.setupFvar(
         [
             AxisDescriptor(
-                tag=AXIS_TAG,
-                name=AXIS_NAME,
-                minimum=AXIS_MIN,
-                maximum=AXIS_MAX,
-                default=AXIS_DEFAULT,
-                map=[(AXIS_MIN, 0), (AXIS_MAX, 1)],
+                tag=axis.tag,
+                name=axis.name,
+                minimum=axis.minimum,
+                maximum=axis.maximum,
+                default=axis.default,
             )
+            for axis in AXES.values()
         ],
-        [],
+        _instances(),
     )
     font.setupGlyf(glyphs)
     font.setupGvar(g_var)
