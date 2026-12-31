@@ -15,7 +15,7 @@ TrueType and WOFF2 files are provided.
 
 Code-points for different icons can be found in [the symbols file](src/meterial_symbols/data/symbols.json).
 Alternatively, you can use equivalent Material Symbols code-points from [Google Fonts](https://fonts.google.com/icons).
-For example: the `battery` icon can use `U+F0000`, or the code-points for `battery_full`, `battery_0_bar`, `battery_1_bar`, etc., from Material symbols.
+For example: the `battery` icon can use `U+FF000`, or the code-points for `battery_full`, `battery_0_bar`, `battery_1_bar`, etc., from Material symbols.
 
 ### Web example
 
@@ -46,7 +46,7 @@ Here's how you would show a battery value in an icon using Material Symbols, you
         return icons[value];
     };
 
-    const battery = document.querySelect(".battery");
+    const battery = document.querySelector(".battery");
     battery.textContent = iconRange(BATTERY_ICONS, batteryValue);
 </script>
 
@@ -62,10 +62,10 @@ Here's how you would show a battery value in an icon using Material Symbols, you
 Using Meterial is much simpler, you just need to change the `PGRS` axis on the font! Everything else is taken care of for you.
 
 ```html
-<span class="battery">&#xF0000;</span>
+<span class="battery">&#xFF000;</span>
 
 <script>
-    const battery = document.querySelect(".battery");
+    const battery = document.querySelector(".battery");
     battery.style.setProperty("--battery", batteryValue);
 </script>
 
@@ -106,9 +106,9 @@ uv run pytest
 
 ### Adding new symbols
 
-To add new symbols just add a new entry to the `SYMBOLS` list in the [`symbols.json`](src/meterial_symbols/data/symbols.json) file, and a new directory with the appropriate name in [`symbols`](src/meterial_symbols/data/symbols).
+To add new symbols, add a new object to the array in [`symbols.json`](src/meterial_symbols/data/symbols.json), and a new directory with the appropriate name in [`symbols`](src/meterial_symbols/data/symbols).
 
-The parameters are explained in [`__main__.py`](src/meterial_symbols/__main__.py), but the gist of it is:
+The parameters are explained in [`font_generator.py`](src/meterial_symbols/font_generator.py), but the gist of it is:
 
 - the `name` parameter can be anything you want, but should be somewhat descriptive;
 - the `codepoints` parameter defines the code-points that should represent this icon, in hex format;
@@ -119,7 +119,7 @@ The parameters are explained in [`__main__.py`](src/meterial_symbols/__main__.py
 ## Planned features
 
 - Website for previewing the font.
-- Ligature support: blocked by `fonttools` not supporting `GSUB` tables.
+- Ligature support: not implemented yet.
 - Support for all of Material Symbols' axes; currently all symbols have the default values (i.e. weight = 400, optical size = 24, etc.).
 - Support for all of Material Symbols' styles; currently only *Outlined* is supported.
 - Improve `battery_charging`, maybe using `COLR` tables.

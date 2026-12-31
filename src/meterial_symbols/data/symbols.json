@@ -3,25 +3,32 @@
         "name": "battery",
         "codepoints": [
             "0xFF000",
-            "0xE1A4",
+            "0xE1A5",
             "0xEBDC",
-            "0xEBD9",
-            "0xEBE0",
-            "0xEBDD",
-            "0xEBE2",
-            "0xEBD4",
-            "0xEBD2"
+            "0xF09C",
+            "0xF09D",
+            "0xF09E",
+            "0xF09F",
+            "0xF0A0",
+            "0xF0A1"
         ],
         "ligatures": [
             "battery",
             "battery_full",
+            "battery_std",
             "battery_0_bar",
             "battery_1_bar",
             "battery_2_bar",
             "battery_3_bar",
             "battery_4_bar",
             "battery_5_bar",
-            "battery_6_bar"
+            "battery_6_bar",
+            "battery_20",
+            "battery_30",
+            "battery_50",
+            "battery_60",
+            "battery_80",
+            "battery_90"
         ]
     },
     {
@@ -55,7 +62,7 @@
             "0xEBE4",
             "0xEBD6",
             "0xEBE1",
-            "0xE1D8",
+            "0xF065",
             "0xF067"
         ],
         "ligatures": [
@@ -65,12 +72,20 @@
             "network_wifi_2_bar",
             "network_wifi_3_bar",
             "signal_wifi_4_bar",
+            "signal_wifi_statusbar_4_bar",
             "signal_wifi_statusbar_null"
         ]
     },
     {
         "name": "volume",
-        "codepoints": ["0xFF003", "0xE04E", "0xE04D", "0xE79C", "0xE050"],
+        "codepoints": [
+            "0xFF003",
+            "0xE04E",
+            "0xE04F",
+            "0xE04D",
+            "0xE79C",
+            "0xE050"
+        ],
         "ligatures": [
             "volume",
             "volume_mute",
