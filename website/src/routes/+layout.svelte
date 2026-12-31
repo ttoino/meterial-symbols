@@ -8,7 +8,9 @@
     <title>Meterial Symbols</title>
 </svelte:head>
 
-<main class="flex h-full w-full flex-col items-center justify-center gap-8 p-4">
+<main
+    class="flex min-h-full w-full flex-col items-center justify-center gap-8 p-4"
+>
     <h1
         class="text-center text-title-l medium:text-display-s large:text-display-l"
     >

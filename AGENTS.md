@@ -37,6 +37,8 @@ nix develop
 ### Layout
 
 - `src/meterial_symbols/__init__.py` — package metadata
+- `src/meterial_symbols/axes.py` — axis definitions and master location parsing
+- `src/meterial_symbols/variations.py` — multi-axis tuple variation generation
 - `src/meterial_symbols/font_generator.py` — font generation logic
 - `src/meterial_symbols/data/symbols.json` — symbol metadata
 - `src/meterial_symbols/data/symbols/` — SVG assets
@@ -50,7 +52,9 @@ Add a new entry to `src/meterial_symbols/data/symbols.json` and create a directo
 - `_.svg` — default glyph at default axis values
 - `TAG=VALUE(,...).svg` — other axis masters
 
-Axes are defined in `src/meterial_symbols/axes.py`: `FILL` (0–1), `GRAD` (−50–200), `opsz` (20–48), `wght` (100–700), and the custom `PGRS` (0–100). If a symbol varies on an axis, masters must cover both ends of that axis. All SVG masters for a symbol must have the same number of contours, points, and point flags in the same order.
+Axes are defined in `src/meterial_symbols/axes.py`: `FILL` (0–1, default 0), `GRAD` (−50–200, default 0), `opsz` (20–48, default 24), `wght` (100–700, default 400), and the custom `PGRS` (0–100, default 0). If a symbol varies on an axis, masters must cover both ends of that axis. All SVG masters for a symbol must have the same number of contours, points, and point flags in the same order.
+
+The symbol's custom code-point is allocated from Supplementary Private Use Area-A: currently `U+FF000`–`U+FF009` (next free `U+FF00A`); Material Symbols code-points are aliases for the same symbol, and clients still set `PGRS` to choose the state.
 
 ## Dependency automation
 

@@ -4,14 +4,23 @@ on:
   release:
     types: [published]
   workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag to upload assets to
+        required: true
+        type: string
 
 jobs:
   release:
     name: Release
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.release.tag_name || inputs.tag }}
       - name: Setup uv
         uses: astral-sh/setup-uv@v6
         with:
@@ -20,32 +29,15 @@ jobs:
         run: uv sync
       - name: Build font
         run: uv run python -m meterial_symbols
-      - name: Upload TTF
-        uses: actions/upload-release-asset@v1
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        with:
-          upload_url: ${{ github.event.release.upload_url }}
-          asset_path: dist/MeterialSymbols.ttf
-          asset_name: MeterialSymbols.ttf
-          asset_content_type: font/ttf
-      - name: Upload WOFF2
-        uses: actions/upload-release-asset@v1
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        with:
-          upload_url: ${{ github.event.release.upload_url }}
-          asset_path: dist/MeterialSymbols.woff2
-          asset_name: MeterialSymbols.woff2
-          asset_content_type: font/woff2
       - name: Compress all results
         run: zip -j dist/MeterialSymbols dist/*
-      - name: Upload ZIP
-        uses: actions/upload-release-asset@v1
+      - name: Upload release assets
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        with:
-          upload_url: ${{ github.event.release.upload_url }}
-          asset_path: dist/MeterialSymbols.zip
-          asset_name: MeterialSymbols.zip
-          asset_content_type: application/zip
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.event.release.tag_name || inputs.tag }}
+        run: |
+          gh release upload "$TAG" \
+            dist/MeterialSymbols.ttf \
+            dist/MeterialSymbols.woff2 \
+            dist/MeterialSymbols.zip \
+            --clobber

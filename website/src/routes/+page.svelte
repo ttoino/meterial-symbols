@@ -15,6 +15,10 @@
     );
 
     let progress = $state(0);
+    let fill = $state(0);
+    let grade = $state(0);
+    let opticalSize = $state(24);
+    let weight = $state(400);
 </script>
 
 {#snippet infolist(title: string, items: string[])}
@@ -34,19 +38,90 @@
     </p>
 {/snippet}
 
+{#snippet axis(
+    label: string,
+    min: number,
+    max: number,
+    step: number,
+    value: number,
+    display: string,
+    setValue: (value: number) => void,
+)}
+    <div class="flex w-full flex-col gap-1">
+        <div class="flex items-baseline justify-between gap-4">
+            <span class="text-title-s">{label}</span>
+            <output class="font-mono text-body-m">{display}</output>
+        </div>
+        <Slider
+            containerClass="w-full !min-w-0 max-w-full"
+            {max}
+            {min}
+            onValueChange={(v: number | number[]) =>
+                setValue(Array.isArray(v) ? (v[0] ?? min) : v)}
+            {step}
+            type="single"
+            {value}
+        />
+    </div>
+{/snippet}
+
 <div
+    style:--fill={fill}
+    style:--grad={grade}
+    style:--opsz={opticalSize}
     style:--progress={progress}
+    style:--wght={weight}
     class="flex w-full max-w-(--breakpoint-medium) flex-col items-center gap-8 px-8"
 >
     <Icon class="icon-24" icon={fromHex(symbol.codepoints[0])} />
 
-    <Slider
-        containerClass="w-64 !min-w-0 max-w-full"
-        max={100}
-        min={0}
-        type="single"
-        bind:value={progress}
-    />
+    <div class="flex w-full max-w-sm flex-col gap-4">
+        {@render axis(
+            "Progress (PGRS)",
+            0,
+            100,
+            1,
+            progress,
+            `${progress}`,
+            (v) => (progress = v),
+        )}
+        {@render axis(
+            "Fill (FILL)",
+            0,
+            1,
+            0.01,
+            fill,
+            fill.toFixed(2),
+            (v) => (fill = v),
+        )}
+        {@render axis(
+            "Grade (GRAD)",
+            -50,
+            200,
+            1,
+            grade,
+            `${grade}`,
+            (v) => (grade = v),
+        )}
+        {@render axis(
+            "Optical size (opsz)",
+            20,
+            48,
+            1,
+            opticalSize,
+            `${opticalSize}`,
+            (v) => (opticalSize = v),
+        )}
+        {@render axis(
+            "Weight (wght)",
+            100,
+            700,
+            1,
+            weight,
+            `${weight}`,
+            (v) => (weight = v),
+        )}
+    </div>
 
     {@render infolist(
         "Codepoints",
