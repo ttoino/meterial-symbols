@@ -8,15 +8,7 @@ license = "Apache-2.0"
 license-files = ["LICENSE"]
 authors = [{ name = "João Pereira", email = "me@toino.pt" }]
 dependencies = [
-    "dataclasses-json >= 0.6.7",
     "fonttools[woff] >= 4.59.1",
-]
-
-[project.optional-dependencies]
-dev = [
-    "pyright==1.1.414",
-    "pytest==9.1.1",
-    "ruff==0.16.9",
 ]
 
 [dependency-groups]

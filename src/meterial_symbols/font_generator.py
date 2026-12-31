@@ -1,10 +1,10 @@
 """Generates the font."""
 
+import json
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from dataclasses_json import DataClassJsonMixin, config
 from fontTools.designspaceLib import AxisDescriptor
 from fontTools.fontBuilder import FontBuilder
 from fontTools.misc.transform import Identity
@@ -12,6 +12,8 @@ from fontTools.pens.ttGlyphPen import TTGlyphPen
 from fontTools.svgLib.path import SVGPath
 from fontTools.ttLib.tables._g_l_y_f import Glyph
 from fontTools.ttLib.tables.TupleVariation import TupleVariation
+
+from meterial_symbols import __version__
 
 DATA_DIR = Path(__file__).parent / "data"
 """Directory containing bundled symbol data."""
@@ -21,7 +23,7 @@ NAME = "Meterial Symbols"
 SAFE_NAME = re.sub(r"\W", "", NAME)
 STYLE = "Regular"
 """The font style"""
-VERSION = "1.0.0"
+VERSION = __version__
 """The font version"""
 AUTHOR = "Toino"
 """The font author"""
@@ -44,23 +46,65 @@ AXIS_MAX = 100
 AXIS_DEFAULT = 0
 """Default user supplied value for our custom axis"""
 
+CODEPOINT_PATTERN = re.compile(r"^0[xX][0-9A-Fa-f]+$")
+"""Expected format of codepoints in symbols.json"""
 
-@dataclass
-class Symbol(DataClassJsonMixin):
+
+@dataclass(frozen=True)
+class Symbol:
     """Represents a symbol available in the font."""
 
     name: str
     """Internal symbol name, not shown to the user"""
-    codepoints: set[int] = field(
-        metadata=config(decoder=lambda x: {int(i, 16) for i in x})
-    )
+    codepoints: set[int] = field(default_factory=set)
     """
     The unicode codepoints that map to this symbol
     """
-    ligatures: set[str]
+    ligatures: set[str] = field(default_factory=set)
     """
     The ligature strings that map to this symbol
     """
+
+
+def parse_symbol(data: object) -> Symbol:
+    """Parse and validate a symbol entry from symbols.json."""
+    if not isinstance(data, dict):
+        raise ValueError("Symbol entry must be a JSON object")
+
+    name = data.get("name")
+    if not isinstance(name, str) or not name:
+        raise ValueError("Symbol name must be a non-empty string")
+
+    raw_codepoints = data.get("codepoints")
+    if not isinstance(raw_codepoints, list) or not raw_codepoints:
+        raise ValueError(f"Symbol {name}: codepoints must be a non-empty list")
+
+    codepoints: set[int] = set()
+    for raw in raw_codepoints:
+        if not isinstance(raw, str) or not CODEPOINT_PATTERN.fullmatch(raw):
+            raise ValueError(f"Symbol {name}: invalid codepoint {raw!r}")
+        codepoint = int(raw, 16)
+        if codepoint == 0 or codepoint > 0x10FFFF:
+            raise ValueError(f"Symbol {name}: codepoint {raw!r} is out of range")
+        if 0xD800 <= codepoint <= 0xDFFF:
+            raise ValueError(f"Symbol {name}: codepoint {raw!r} is a surrogate")
+        if codepoint in codepoints:
+            raise ValueError(f"Symbol {name}: duplicate codepoint {raw!r}")
+        codepoints.add(codepoint)
+
+    raw_ligatures = data.get("ligatures", [])
+    if not isinstance(raw_ligatures, list):
+        raise ValueError(f"Symbol {name}: ligatures must be a list")
+
+    ligatures: set[str] = set()
+    for raw in raw_ligatures:
+        if not isinstance(raw, str) or not raw:
+            raise ValueError(f"Symbol {name}: ligature must be a non-empty string")
+        if raw in ligatures:
+            raise ValueError(f"Symbol {name}: duplicate ligature {raw!r}")
+        ligatures.add(raw)
+
+    return Symbol(name=name, codepoints=codepoints, ligatures=ligatures)
 
 
 def glyph_from_svg(svg_path: Path) -> Glyph:
@@ -137,7 +181,12 @@ def main(
     symbols_dir = data_dir / "symbols"
 
     with symbols_file.open(encoding="utf-8") as f:
-        symbols = Symbol.schema().loads(f.read(), many=True)
+        raw_symbols = json.load(f)
+
+    if not isinstance(raw_symbols, list):
+        raise ValueError("symbols.json must contain a list of symbols")
+
+    symbols = [parse_symbol(raw) for raw in raw_symbols]
 
     glyph_order = [""]
     char_map: dict[int, str] = {}
@@ -150,9 +199,7 @@ def main(
 
         glyph_order.append(symbol.name)
 
-        char_map |= {
-            code: symbol.name for code in symbol.codepoints if isinstance(code, int)
-        }
+        char_map |= {code: symbol.name for code in symbol.codepoints}
 
         glyph = glyph_from_svg(base_path / "_.svg")
         glyph.recalcBounds(None)
