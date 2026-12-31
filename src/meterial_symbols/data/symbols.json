@@ -117,5 +117,102 @@
             "battery_charging_80",
             "battery_charging_90"
         ]
+    },
+    {
+        "name": "battery_android",
+        "codepoints": [
+            "0xFF005",
+            "0xF30D",
+            "0xF30C",
+            "0xF30B",
+            "0xF30A",
+            "0xF309",
+            "0xF308",
+            "0xF307",
+            "0xF304"
+        ],
+        "ligatures": [
+            "battery_android",
+            "battery_android_0",
+            "battery_android_1",
+            "battery_android_2",
+            "battery_android_3",
+            "battery_android_4",
+            "battery_android_5",
+            "battery_android_6",
+            "battery_android_full"
+        ]
+    },
+    {
+        "name": "battery_android_frame",
+        "codepoints": [
+            "0xFF006",
+            "0xF257",
+            "0xF256",
+            "0xF255",
+            "0xF254",
+            "0xF253",
+            "0xF252",
+            "0xF24F"
+        ],
+        "ligatures": [
+            "battery_android_frame",
+            "battery_android_frame_1",
+            "battery_android_frame_2",
+            "battery_android_frame_3",
+            "battery_android_frame_4",
+            "battery_android_frame_5",
+            "battery_android_frame_6",
+            "battery_android_frame_full"
+        ]
+    },
+    {
+        "name": "signal_cellular_alt",
+        "codepoints": [
+            "0xFF007",
+            "0xEBDF",
+            "0xEBE3",
+            "0xE202"
+        ],
+        "ligatures": [
+            "signal_cellular_alt_1_bar",
+            "signal_cellular_alt_2_bar",
+            "signal_cellular_alt"
+        ]
+    },
+    {
+        "name": "wifi",
+        "codepoints": [
+            "0xFF008",
+            "0xE4CA",
+            "0xE4D9",
+            "0xE63E"
+        ],
+        "ligatures": [
+            "wifi_1_bar",
+            "wifi_2_bar",
+            "wifi"
+        ]
+    },
+    {
+        "name": "brightness",
+        "codepoints": [
+            "0xFF009",
+            "0xE3AA",
+            "0xE3AB",
+            "0xE3AC",
+            "0xE1AD",
+            "0xE1AE",
+            "0xE1AC"
+        ],
+        "ligatures": [
+            "brightness",
+            "brightness_5",
+            "brightness_6",
+            "brightness_7",
+            "brightness_low",
+            "brightness_medium",
+            "brightness_high"
+        ]
     }
 ]
