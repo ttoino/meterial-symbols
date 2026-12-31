@@ -8,7 +8,7 @@
     font-family: "Meterial Symbols";
     src:
         url(/font/MeterialSymbols.woff2) format("woff2"),
-        url(/font/MeterialSymbols.ttf) format("ttf");
+        url(/font/MeterialSymbols.ttf) format("truetype");
 }
 
 @theme {
@@ -16,5 +16,10 @@
 }
 
 .icon {
-    font-variation-settings: "PGRS" var(--progress);
+    font-variation-settings:
+        "FILL" var(--fill, 0),
+        "GRAD" var(--grad, 0),
+        "opsz" var(--opsz, 24),
+        "wght" var(--wght, 400),
+        "PGRS" var(--progress, 0);
 }

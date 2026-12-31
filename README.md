@@ -17,6 +17,20 @@ Code-points for different icons can be found in [the symbols file](src/meterial_
 Alternatively, you can use equivalent Material Symbols code-points from [Google Fonts](https://fonts.google.com/icons).
 For example: the `battery` icon can use `U+FF000`, or the code-points for `battery_full`, `battery_0_bar`, `battery_1_bar`, etc., from Material symbols.
 
+### Axes
+
+The font exposes five variable axes:
+
+| Axis   | Range   | Default | Description  |
+| ------ | ------- | ------- | ------------ |
+| `FILL` | 0–1     | 0       | Fill         |
+| `GRAD` | −50–200 | 0       | Grade        |
+| `opsz` | 20–48   | 24      | Optical size |
+| `wght` | 100–700 | 400     | Weight       |
+| `PGRS` | 0–100   | 0       | Progress     |
+
+Use `font-variation-settings` to set any of them; omitted axes use their default values.
+
 ### Web example
 
 #### Material Symbols
@@ -108,18 +122,17 @@ uv run pytest
 
 To add new symbols, add a new object to the array in [`symbols.json`](src/meterial_symbols/data/symbols.json), and a new directory with the appropriate name in [`symbols`](src/meterial_symbols/data/symbols).
 
-The parameters are explained in [`font_generator.py`](src/meterial_symbols/font_generator.py), but the gist of it is:
+The JSON fields are validated by `parse_symbol()` in [`font_generator.py`](src/meterial_symbols/font_generator.py); in short:
 
 - the `name` parameter can be anything you want, but should be somewhat descriptive;
-- the `codepoints` parameter defines the code-points that should represent this icon, in hex format;
+- the `codepoints` parameter defines the code-points that should represent this icon, in hex format. The custom code-point is allocated from Supplementary Private Use Area-A: currently `U+FF000`–`U+FF009` (next free `U+FF00A`); Material Symbols code-points are aliases for the same symbol (clients still set `PGRS` to choose the state);
 - the `ligatures` parameter defines the ligatures that should represent this icon;
-- the `_.svg` file has the SVG path definition for the default version of the icon (i.e. when `PGRS` is 0). It should fit in a 960x960 square;
-- the remaining `<float>.svg` files define the different versions of the icon for different values of `PGRS`. They should all be compatible with the default icon, by having the same number of contours and points in the same order;
+- the `_.svg` file has the SVG path definition for the default version of the icon (at the default values of all axes). It should fit in a 960x960 square;
+- the remaining master files are named `TAG=VALUE.svg` (or comma-separated overrides like `PGRS=100,FILL=1.svg`) to set the axes that differ from their defaults. Missing axes use their default value. If a symbol varies on an axis, its masters must cover both ends of that axis;
+- all SVG masters for a symbol must be compatible, by having the same number of contours, points, and point flags in the same order;
 
 ## Planned features
 
-- Website for previewing the font.
 - Ligature support: not implemented yet.
-- Support for all of Material Symbols' axes; currently all symbols have the default values (i.e. weight = 400, optical size = 24, etc.).
 - Support for all of Material Symbols' styles; currently only *Outlined* is supported.
 - Improve `battery_charging`, maybe using `COLR` tables.
