@@ -62,6 +62,8 @@ AXES = {
 """All axes exposed by the font, in fvar order."""
 
 AXIS_ORDER = tuple(AXES)
+MATERIAL_AXES = frozenset({"FILL", "GRAD", "opsz", "wght"})
+"""Axes inherited from Material Symbols (all except the custom PGRS axis)."""
 
 
 def parse_master_filename(svg_path: Path) -> dict[str, float]:
