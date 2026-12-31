@@ -5,12 +5,14 @@ on:
     branches: [main, develop]
     paths:
       - "website/**"
+      - "src/meterial_symbols/data/symbols.json"
       - ".github/workflows/ci-website.yml"
       - ".github/actions/setup-project/**"
   pull_request:
     branches: [main, develop]
     paths:
       - "website/**"
+      - "src/meterial_symbols/data/symbols.json"
       - ".github/workflows/ci-website.yml"
       - ".github/actions/setup-project/**"
 
