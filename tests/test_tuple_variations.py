@@ -1,9 +1,10 @@
 """Unit tests for tuple_variations()."""
 
+import pytest
 from fontTools.pens.ttGlyphPen import TTGlyphPen
 from fontTools.ttLib.tables._g_l_y_f import Glyph
 
-from meterial_symbols.font_generator import AXIS_TAG, tuple_variations
+from meterial_symbols.variations import tuple_variations
 
 
 def _square_glyph() -> Glyph:
@@ -19,39 +20,31 @@ def _square_glyph() -> Glyph:
 
 def test_empty_variations_returns_empty() -> None:
     base = _square_glyph()
-    result = tuple_variations(base, {})
+    assert tuple_variations(base, []) == []
+
+
+def test_unchanged_variant_is_skipped() -> None:
+    base = _square_glyph()
+    variant = _square_glyph()
+    result = tuple_variations(base, [({"PGRS": 50}, variant)])
+
     assert result == []
 
 
-def test_unchanged_points_get_none_deltas() -> None:
-    base = _square_glyph()
-    variant = _square_glyph()  # identical to base
-    result = tuple_variations(base, {0.5: variant})
-
-    assert len(result) == 1
-    tv = result[0]
-    assert tv.axes == {AXIS_TAG: (0, 0.5, 1)}
-    assert all(d is None for d in tv.coordinates)
-
-
-def test_changed_point_and_neighbors_get_deltas() -> None:
+def test_changed_point_gets_delta() -> None:
     base = _square_glyph()
     variant = _square_glyph()
     # Move point 1 from (100, 0) to (150, 0)
     variant.coordinates[1] = (150, 0)
 
-    result = tuple_variations(base, {0.5: variant})
+    result = tuple_variations(base, [({"PGRS": 50}, variant)])
 
     assert len(result) == 1
     tv = result[0]
-
-    # Point 1 changed
     assert tv.coordinates[1] == (50, 0)
-    # Neighbors of point 1 in a single contour: 0 and 2
     assert tv.coordinates[0] == (0, 0)
     assert tv.coordinates[2] == (0, 0)
-    # Point 3 is unchanged and not a neighbor
-    assert tv.coordinates[3] is None
+    assert tv.coordinates[3] == (0, 0)
 
 
 def test_multiple_variations_peak_coords() -> None:
@@ -63,30 +56,60 @@ def test_multiple_variations_peak_coords() -> None:
     v2 = _square_glyph()
     v2.coordinates[1] = (200, 0)
 
-    result = tuple_variations(base, {0.25: v1, 0.75: v2})
+    result = tuple_variations(
+        base,
+        [({"PGRS": 25}, v1), ({"PGRS": 100}, v2)],
+    )
 
     assert len(result) == 2
 
-    # First variation: prev=0, peak=0.25, next=0.75
-    assert result[0].axes == {AXIS_TAG: (0, 0.25, 0.75)}
-    # Second variation: prev=0.25, peak=0.75, next=1
-    assert result[1].axes == {AXIS_TAG: (0.25, 0.75, 1)}
+    # First variation: start=0, peak=0.25, end=1
+    assert result[0].axes == {"PGRS": (0, 0.25, 1)}
+    # Second variation: start=0.25, peak=1, end=1
+    assert result[1].axes == {"PGRS": (0.25, 1.0, 1)}
+    assert result[1].coordinates[1] == (100, 0)
 
 
-def test_wrapped_neighbor_selection() -> None:
-    """When the first or last point in a contour changes, neighbors wrap correctly."""
+def test_multi_axis_variations() -> None:
+    base = _square_glyph()
+    wide = _square_glyph()
+    wide.coordinates[1] = (150, 0)
+    tall = _square_glyph()
+    tall.coordinates[2] = (100, 150)
+
+    result = tuple_variations(
+        base,
+        [
+            ({"wght": 700}, wide),
+            ({"FILL": 1}, tall),
+            ({"GRAD": -50}, wide),
+        ],
+    )
+
+    supports = {tuple(tv.axes) for tv in result}
+    assert ("wght",) in supports
+    assert ("FILL",) in supports
+    assert ("GRAD",) in supports
+    for tv in result:
+        assert len(tv.coordinates) == 8
+
+
+def test_incompatible_variant_raises() -> None:
     base = _square_glyph()
     variant = _square_glyph()
-    # Move point 0 from (0, 0) to (0, -10)
-    variant.coordinates[0] = (0, -10)
+    variant.coordinates[0] = (0, 0)
+    # Remove a point by rebuilding a triangle.
+    pen = TTGlyphPen()
+    pen.moveTo((0, 0))
+    pen.lineTo((100, 0))
+    pen.lineTo((100, 100))
+    pen.closePath()
+    triangle = pen.glyph()
 
-    result = tuple_variations(base, {0.5: variant})
+    with pytest.raises(ValueError, match="contour endpoints"):
+        tuple_variations(base, [({"PGRS": 50}, triangle)])
 
-    tv = result[0]
-    # Point 0 changed
-    assert tv.coordinates[0] == (0, -10)
-    # Neighbors of point 0 wrap: 3 (previous) and 1 (next)
-    assert tv.coordinates[3] == (0, 0)
-    assert tv.coordinates[1] == (0, 0)
-    # Point 2 is untouched
-    assert tv.coordinates[2] is None
+    # Also reject differences in point flags.
+    variant.flags[0] ^= 1
+    with pytest.raises(ValueError, match="point flags"):
+        tuple_variations(base, [({"PGRS": 50}, variant)])

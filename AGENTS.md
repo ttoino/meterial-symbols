@@ -47,10 +47,10 @@ nix develop
 
 Add a new entry to `src/meterial_symbols/data/symbols.json` and create a directory with the same name under `src/meterial_symbols/data/symbols/`. Each symbol needs:
 
-- `_.svg` — default glyph (at `PGRS = 0`)
-- `<float>.svg` — variant glyphs for other axis values
+- `_.svg` — default glyph at default axis values
+- `TAG=VALUE(,...).svg` — other axis masters
 
-All SVG variants for a symbol must have the same number of contours and points in the same order.
+Axes are defined in `src/meterial_symbols/axes.py`: `FILL` (0–1), `GRAD` (−50–200), `opsz` (20–48), `wght` (100–700), and the custom `PGRS` (0–100). If a symbol varies on an axis, masters must cover both ends of that axis. All SVG masters for a symbol must have the same number of contours, points, and point flags in the same order.
 
 ## Dependency automation
 

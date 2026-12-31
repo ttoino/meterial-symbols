@@ -41,7 +41,7 @@ def test_main_builds_valid_font(tmp_path: Path) -> None:
     symbols_dir.mkdir(parents=True)
     (tmp_path / "symbols.json").write_text(json.dumps(MINIMAL_SYMBOLS_JSON))
     (symbols_dir / "_.svg").write_text(BASE_SVG)
-    (symbols_dir / "1.svg").write_text(VARIANT_SVG)
+    (symbols_dir / "PGRS=100.svg").write_text(VARIANT_SVG)
 
     main(data_dir=tmp_path, output_dir=tmp_path / "dist")
 
@@ -62,12 +62,29 @@ def test_main_builds_valid_font(tmp_path: Path) -> None:
     assert "cmap" in font
 
     fvar = cast("table__f_v_a_r", font["fvar"])
-    assert len(fvar.axes) == 1
-    axis = fvar.axes[0]
-    assert axis.axisTag == "PGRS"
-    assert axis.minValue == 0
-    assert axis.maxValue == 100
-    assert axis.defaultValue == 0
+    assert [axis.axisTag for axis in fvar.axes] == [
+        "FILL",
+        "GRAD",
+        "opsz",
+        "wght",
+        "PGRS",
+    ]
+    pgrs = fvar.axes[-1]
+    assert pgrs.minValue == 0
+    assert pgrs.maxValue == 100
+    assert pgrs.defaultValue == 0
+    assert font.getGlyphOrder()[0] == ".notdef"
+    assert font["hmtx"][".notdef"][0] == 960
+    instances = [font["name"].getDebugName(i.subfamilyNameID) for i in fvar.instances]
+    assert instances == [
+        "Thin",
+        "ExtraLight",
+        "Light",
+        "Regular",
+        "Medium",
+        "SemiBold",
+        "Bold",
+    ]
 
     cmap = cast("table__c_m_a_p", font["cmap"])
     best_cmap = cmap.getBestCmap()
